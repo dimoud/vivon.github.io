@@ -1,0 +1,37 @@
+# Αποθήκευση στο repo ως: .github/workflows/supabase-keepalive.yml
+# Κρατά ενεργά τα έργα Supabase (δωρεάν πακέτο) με πραγματική κίνηση στο API.
+name: Supabase keepalive
+
+on:
+  schedule:
+    - cron: "17 6 * * *"   # καθημερινά 06:17 UTC
+  workflow_dispatch: {}     # χειροκίνητη εκτέλεση από την καρτέλα Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false      # σφάλμα στο ένα δεν σταματά το άλλο
+      matrix:
+        include:
+          - name: VIVON
+            ref: tqasuwcnzfxjkthmjooz
+            key_secret: VIVON_KEY
+          - name: expertease-licensing
+            ref: tpntsfjfeldeezizhhss
+            key_secret: EXPERTEASE_KEY
+    steps:
+      - name: Ping ${{ matrix.name }}
+        env:
+          KEY: ${{ secrets[matrix.key_secret] }}
+        run: |
+          base="https://${{ matrix.ref }}.supabase.co"
+          fail=0
+          for path in /rest/v1/ /auth/v1/health; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 \
+              -H "apikey: $KEY" "$base$path" || echo 000)
+            echo "${{ matrix.name }} $path -> $code"
+            # 2xx/4xx = το έργο απάντησε (υπάρχει κίνηση). 000/5xx = πρόβλημα ή παύση.
+            if [ "$code" = "000" ] || [ "${code:0:1}" = "5" ]; then fail=1; fi
+          done
+          exit $fail
